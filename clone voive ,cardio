@@ -1,0 +1,58 @@
+# @title 🚀 GPT-SoVITS ULTIMATE STABLE LAUNCHER {display-mode: "form"}
+%cd /content
+import os
+import sys
+import re
+import shutil
+from huggingface_hub import snapshot_download
+
+# Fix for ONNX/CUDA library error
+os.environ["LD_LIBRARY_PATH"] = "/usr/lib64-nvidia:" + os.environ.get("LD_LIBRARY_PATH", "")
+
+print("🧹 Step 1: Cleaning environment...")
+!rm -rf /content/GPT-SoVITS
+
+print("📂 Step 2: Cloning official repository...")
+!git clone https://github.com/RVC-Boss/GPT-SoVITS
+%cd /content/GPT-SoVITS
+
+print("⚙️ Step 3: Installing system and python dependencies (Fixed Versions)...")
+!apt-get update && apt-get install -y libopencc-dev ffmpeg libcublas-11-0
+!pip install --upgrade pip
+!pip install "numba==0.60.0" "llvmlite==0.43.0" OpenCC pyyaml huggingface_hub
+!pip install -r requirements.txt
+
+print("📥 Step 4: Downloading all required model weights...")
+os.makedirs("GPT_SoVITS/pretrained_models", exist_ok=True)
+snapshot_download(
+    repo_id="lj1995/GPT-SoVITS",
+    local_dir="GPT_SoVITS/pretrained_models",
+    local_dir_use_symlinks=False
+)
+
+print("🛠️ Step 5: Applying HARD patch to webui.py for Gradio Link...")
+with open("webui.py", "r", encoding="utf-8") as f:
+    content = f.read()
+
+# 1. Force paths to RVC-Boss repo style
+content = content.replace('GPT_SoVITS/pretrained_models/', 'RVC-Boss/')
+
+# 2. Hardcode share=True everywhere app.launch is mentioned
+content = re.sub(r'app\.launch\(.*?\)', 'app.launch(share=True, inline=False, debug=True, show_error=True)', content, flags=re.DOTALL)
+
+# 3. Double check the specific variable Gradio sometimes looks for
+content = content.replace('is_share=False', 'is_share=True').replace('share=is_share', 'share=True')
+
+with open("webui.py", "w", encoding="utf-8") as f:
+    f.write(content)
+
+print("🔍 Step 6: Verifying file integrity...")
+try:
+    import ast
+    ast.parse(content)
+    print("✅ Code verified! No syntax errors found.")
+except Exception as e:
+    print(f"❌ Verification failed: {e}")
+
+print("🚀 Step 7: Starting WebUI... Please wait for the public blue 'gradio.live' link!")
+!python webui.py --share
